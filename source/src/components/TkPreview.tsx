@@ -37,6 +37,22 @@ export interface TkState {
 /**
  * Извлечение текущего состояния виджетов Tkinter из Skulpt
  */
+// Skulpt stores instance attributes in a Python dict; module namespaces are plain objects.
+function widgetAttrs(widget: any): any {
+  const dict = widget?.$d;
+  if (!dict) return undefined;
+  const Sk = (window as any).Sk;
+  if (typeof dict.quick$lookup !== "function") return dict;
+  return new Proxy({}, {
+    get: (_target, key) => typeof key === "string" ? dict.quick$lookup(new Sk.builtin.str(key)) : undefined,
+    set: (_target, key, value) => {
+      if (typeof key !== "string") return false;
+      Sk.abstr.objectSetItem(dict, new Sk.builtin.str(key), value);
+      return true;
+    },
+  });
+}
+
 export function extractTkinterState(): TkState {
   const Sk = typeof window !== "undefined" ? (window as any).Sk : null;
   if (!Sk || !Sk.sysmodules) {
@@ -69,18 +85,18 @@ export function extractTkinterState(): TkState {
 
     // kind
     let kind = "Widget";
-    if (w.$d && w.$d.kind) {
+    if (widgetAttrs(w) && widgetAttrs(w).kind) {
       kind =
-        typeof w.$d.kind === "string" ? w.$d.kind : w.$d.kind.v || "Widget";
+        typeof widgetAttrs(w).kind === "string" ? widgetAttrs(w).kind : widgetAttrs(w).kind.v || "Widget";
     } else if (w.kind) {
       kind = typeof w.kind === "string" ? w.kind : w.kind.v || "Widget";
     }
 
     // opts
     let opts: Record<string, any> = {};
-    if (w.$d && w.$d.opts) {
+    if (widgetAttrs(w) && widgetAttrs(w).opts) {
       try {
-        const remapped = Sk.ffi.remapToJs(w.$d.opts);
+        const remapped = Sk.ffi.remapToJs(widgetAttrs(w).opts);
         if (remapped && typeof remapped === "object") opts = remapped;
       } catch {}
     }
@@ -88,8 +104,8 @@ export function extractTkinterState(): TkState {
     // layout
     let layoutType: "pack" | "grid" | "place" | null = null;
     let layoutOpts: Record<string, any> = {};
-    if (w.$d && w.$d.layout && w.$d.layout.v) {
-      const tuple = w.$d.layout.v;
+    if (widgetAttrs(w) && widgetAttrs(w).layout && widgetAttrs(w).layout.v) {
+      const tuple = widgetAttrs(w).layout.v;
       if (tuple.length >= 2) {
         layoutType = tuple[0]?.v || tuple[0];
         try {
@@ -100,13 +116,13 @@ export function extractTkinterState(): TkState {
 
     // Entry text
     let text = "";
-    if (w.$d && w.$d.text !== undefined) {
+    if (widgetAttrs(w) && widgetAttrs(w).text !== undefined) {
       text =
-        typeof w.$d.text === "string"
-          ? w.$d.text
-          : w.$d.text.v !== undefined
-          ? String(w.$d.text.v)
-          : String(w.$d.text);
+        typeof widgetAttrs(w).text === "string"
+          ? widgetAttrs(w).text
+          : widgetAttrs(w).text.v !== undefined
+          ? String(widgetAttrs(w).text.v)
+          : String(widgetAttrs(w).text);
     } else if (w.text !== undefined) {
       text =
         typeof w.text === "string"
@@ -118,33 +134,33 @@ export function extractTkinterState(): TkState {
 
     // Listbox items
     let items: string[] = [];
-    if (w.$d && w.$d.items && w.$d.items.v) {
-      items = w.$d.items.v.map((it: any) =>
+    if (widgetAttrs(w) && widgetAttrs(w).items && widgetAttrs(w).items.v) {
+      items = widgetAttrs(w).items.v.map((it: any) =>
         it && it.v !== undefined ? String(it.v) : String(it)
       );
     }
 
     // Listbox item_opts
     let itemOpts: Record<string, any>[] = [];
-    if (w.$d && w.$d.item_opts && w.$d.item_opts.v) {
+    if (widgetAttrs(w) && widgetAttrs(w).item_opts && widgetAttrs(w).item_opts.v) {
       try {
-        const remapped = Sk.ffi.remapToJs(w.$d.item_opts);
+        const remapped = Sk.ffi.remapToJs(widgetAttrs(w).item_opts);
         if (Array.isArray(remapped)) itemOpts = remapped;
       } catch {}
     }
 
     // Listbox selected
     let selected: number[] = [];
-    if (w.$d && w.$d.selected && w.$d.selected.v) {
-      selected = w.$d.selected.v.map((idx: any) =>
+    if (widgetAttrs(w) && widgetAttrs(w).selected && widgetAttrs(w).selected.v) {
+      selected = widgetAttrs(w).selected.v.map((idx: any) =>
         idx && idx.v !== undefined ? Number(idx.v) : Number(idx)
       );
     }
 
     // Scale val
     let val: number | undefined = undefined;
-    if (w.$d && w.$d.val !== undefined) {
-      val = typeof w.$d.val === "number" ? w.$d.val : (w.$d.val.v !== undefined ? Number(w.$d.val.v) : Number(w.$d.val));
+    if (widgetAttrs(w) && widgetAttrs(w).val !== undefined) {
+      val = typeof widgetAttrs(w).val === "number" ? widgetAttrs(w).val : (widgetAttrs(w).val.v !== undefined ? Number(widgetAttrs(w).val.v) : Number(widgetAttrs(w).val));
     } else if (w.val !== undefined) {
       val = typeof w.val === "number" ? w.val : (w.val.v !== undefined ? Number(w.val.v) : Number(w.val));
     } else if (opts.from_ !== undefined) {
@@ -155,9 +171,9 @@ export function extractTkinterState(): TkState {
 
     // Checkbutton isChecked
     let isChecked: boolean | undefined = undefined;
-    const pyVar = w.$d?.var || w.var;
+    const pyVar = widgetAttrs(w)?.var || w.var;
     if (pyVar) {
-      const rawV = pyVar.$d?.v !== undefined ? pyVar.$d.v : pyVar.v;
+      const rawV = widgetAttrs(pyVar)?.v !== undefined ? widgetAttrs(pyVar).v : pyVar.v;
       isChecked = rawV?.v !== undefined ? Boolean(rawV.v) : Boolean(rawV);
     }
 
@@ -165,7 +181,7 @@ export function extractTkinterState(): TkState {
       pyWidget: w,
       id: i,
       kind,
-      master: w.$d?.master || w.master,
+      master: widgetAttrs(w)?.master || w.master,
       opts,
       layoutType,
       layoutOpts,
@@ -339,7 +355,7 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
       const Sk = (window as any).Sk;
       if (!Sk || !Sk.sysmodules) return;
       const st = extractTkinterState();
-      const rootOpts = st.root?.pyWidget?.$d?.opts;
+      const rootOpts = widgetAttrs(st.root?.pyWidget)?.opts;
       if (!rootOpts) return;
 
       let bindFn: any = null;
@@ -406,11 +422,11 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
     if (!Sk) return;
 
     try {
-      // Find command in w.opts or w.pyWidget.$d.opts
+      // Find command in w.opts or widgetAttrs(w.pyWidget).opts
       let pyCmd: any = null;
-      if (w.pyWidget && w.pyWidget.$d && w.pyWidget.$d.opts) {
+      if (w.pyWidget && widgetAttrs(w.pyWidget) && widgetAttrs(w.pyWidget).opts) {
         pyCmd = Sk.abstr.objectGetItem(
-          w.pyWidget.$d.opts,
+          widgetAttrs(w.pyWidget).opts,
           new Sk.builtin.str("command"),
           true
         );
@@ -437,8 +453,8 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
     const Sk = (window as any).Sk;
     if (w.pyWidget) {
       const pyStr = Sk ? new Sk.builtin.str(newValue) : newValue;
-      if (w.pyWidget.$d) {
-        w.pyWidget.$d.text = pyStr;
+      if (widgetAttrs(w.pyWidget)) {
+        widgetAttrs(w.pyWidget).text = pyStr;
       }
       w.pyWidget.text = pyStr;
     }
@@ -450,8 +466,8 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
     const Sk = (window as any).Sk;
     if (w.pyWidget && Sk) {
       const pyList = new Sk.builtin.list([new Sk.builtin.int_(index)]);
-      if (w.pyWidget.$d) {
-        w.pyWidget.$d.selected = pyList;
+      if (widgetAttrs(w.pyWidget)) {
+        widgetAttrs(w.pyWidget).selected = pyList;
       }
       w.pyWidget.selected = pyList;
     }
@@ -465,16 +481,16 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
     if (!Sk) return;
 
     let bindFn: any = null;
-    if (w.pyWidget?.$d?.opts) {
+    if (widgetAttrs(w.pyWidget)?.opts) {
       try {
         bindFn = Sk.abstr.objectGetItem(
-          w.pyWidget.$d.opts,
+          widgetAttrs(w.pyWidget).opts,
           new Sk.builtin.str("bind:<Double-Button-1>"),
           true
         );
         if (!bindFn || bindFn === Sk.builtin.none.none$) {
           bindFn = Sk.abstr.objectGetItem(
-            w.pyWidget.$d.opts,
+            widgetAttrs(w.pyWidget).opts,
             new Sk.builtin.str("bind:<Double-1>"),
             true
           );
@@ -508,8 +524,8 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
   const handleScaleChange = async (w: TkWidgetData, newVal: number) => {
     const Sk = (window as any).Sk;
     if (w.pyWidget) {
-      if (w.pyWidget.$d) {
-        w.pyWidget.$d.val = Sk ? new Sk.builtin.int_(newVal) : newVal;
+      if (widgetAttrs(w.pyWidget)) {
+        widgetAttrs(w.pyWidget).val = Sk ? new Sk.builtin.int_(newVal) : newVal;
       }
       w.pyWidget.val = newVal;
     }
@@ -517,9 +533,9 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
     // Call command callback if present
     try {
       let pyCmd: any = null;
-      if (w.pyWidget && w.pyWidget.$d && w.pyWidget.$d.opts) {
+      if (w.pyWidget && widgetAttrs(w.pyWidget) && widgetAttrs(w.pyWidget).opts) {
         pyCmd = Sk.abstr.objectGetItem(
-          w.pyWidget.$d.opts,
+          widgetAttrs(w.pyWidget).opts,
           new Sk.builtin.str("command"),
           true
         );
@@ -547,22 +563,22 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
   // Handle Checkbutton Toggle
   const handleCheckbuttonToggle = async (w: TkWidgetData) => {
     const Sk = (window as any).Sk;
-    const pyVar = w.pyWidget?.$d?.var || w.pyWidget?.var;
+    const pyVar = widgetAttrs(w.pyWidget)?.var || w.pyWidget?.var;
     if (pyVar) {
-      const rawV = pyVar.$d?.v !== undefined ? pyVar.$d.v : pyVar.v;
+      const rawV = widgetAttrs(pyVar)?.v !== undefined ? widgetAttrs(pyVar).v : pyVar.v;
       const cur = rawV?.v !== undefined ? Boolean(rawV.v) : Boolean(rawV);
       const nextVal = !cur;
-      if (pyVar.$d) {
-        pyVar.$d.v = Sk ? new Sk.builtin.bool(nextVal) : nextVal;
+      if (widgetAttrs(pyVar)) {
+        widgetAttrs(pyVar).v = Sk ? new Sk.builtin.bool(nextVal) : nextVal;
       }
       pyVar.v = nextVal;
     }
 
     try {
       let pyCmd: any = null;
-      if (w.pyWidget && w.pyWidget.$d && w.pyWidget.$d.opts) {
+      if (w.pyWidget && widgetAttrs(w.pyWidget) && widgetAttrs(w.pyWidget).opts) {
         pyCmd = Sk.abstr.objectGetItem(
-          w.pyWidget.$d.opts,
+          widgetAttrs(w.pyWidget).opts,
           new Sk.builtin.str("command"),
           true
         );
@@ -586,11 +602,11 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
   // Handle Close Window (protocol: WM_DELETE_WINDOW)
   const handleCloseWindow = async () => {
     const Sk = (window as any).Sk;
-    if (Sk && root?.pyWidget?.$d?.opts) {
+    if (Sk && widgetAttrs(root?.pyWidget)?.opts) {
       let closeFn: any = null;
       try {
         closeFn = Sk.abstr.objectGetItem(
-          root.pyWidget.$d.opts,
+          widgetAttrs(root.pyWidget).opts,
           new Sk.builtin.str("protocol:WM_DELETE_WINDOW"),
           true
         );

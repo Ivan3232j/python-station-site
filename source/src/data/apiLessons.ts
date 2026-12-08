@@ -1,4 +1,5 @@
 import type { PythonLesson } from "./pythonCurriculum";
+import { DOG_QUIZ_LESSON } from "./dogQuizLesson";
 
 /** Уроки 11–12 по презентациям о запросах к API и работе с изображениями. */
 export const API_LESSONS: PythonLesson[] = [
@@ -447,4 +448,5 @@ print("OK_DOG_FEED")
         : { passed: false, message: "Проверь два запроса, обработку картинки и выбор породы." },
     },
   },
+  DOG_QUIZ_LESSON,
 ];

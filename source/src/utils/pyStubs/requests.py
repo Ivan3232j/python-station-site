@@ -8,6 +8,14 @@ class _Exceptions:
 
 exceptions = _Exceptions()
 _dog_number = 0
+_dog_files = {
+    "husky": "n02110185_13704.jpg",
+    "pembroke": "n02113023_7254.jpg",
+    "pug": "n02110958_7698.jpg",
+    "shiba": "mamehiko02.jpg",
+    "samoyed": "n02111889_15299.jpg",
+    "dalmatian": "cooper2.jpg",
+}
 
 class Response:
     def __init__(self, text="", data=None, content="", status_code=200):
@@ -42,6 +50,9 @@ def get(url, params=None, timeout=None, **kwargs):
             return Response(text="Unknown location")
         return Response(text="-3°C|Пасмурно")
 
+    if "dog.ceo/api/breeds/list/all" in address:
+        return Response(data={"message": {"husky": [], "pembroke": [], "pug": [], "shiba": [], "samoyed": [], "dalmatian": []}, "status": "success"})
+
     if "dog.ceo/api/" in address:
         if "/breed/" in address:
             breed = address.split("/breed/", 1)[1].split("/", 1)[0]
@@ -50,7 +61,7 @@ def get(url, params=None, timeout=None, **kwargs):
             breed = breeds[_dog_number % len(breeds)]
             _dog_number += 1
         return Response(data={
-            "message": "https://images.dog.ceo/breeds/" + breed + "/n02110185_1469.jpg",
+            "message": "https://images.dog.ceo/breeds/" + breed + "/" + _dog_files.get(breed, "n02110185_1469.jpg"),
             "status": "success",
         })
 
