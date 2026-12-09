@@ -284,6 +284,7 @@ export async function runPython(
       tkMod.$d.WIDGETS = new Sk.builtin.list([]);
       tkMod.$d.LOG = new Sk.builtin.list([]);
       tkMod.$d.AFTER_QUEUE = new Sk.builtin.list([]);
+      tkMod.$d.AFTER_CANCEL_QUEUE = new Sk.builtin.list([]);
     }
     const pgMod = Sk.sysmodules
       ? Sk.sysmodules.quick$lookup(new Sk.builtin.str("pygame"))

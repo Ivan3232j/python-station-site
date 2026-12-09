@@ -243,6 +243,7 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
   } | null>(null);
   const [seenLogCount, setSeenLogCount] = useState(0);
   const timersRef = useRef<Set<number>>(new Set());
+  const afterTimersRef = useRef<Map<string, number>>(new Map());
   const aliveRef = useRef(isAlive);
   aliveRef.current = isAlive;
 
@@ -293,6 +294,19 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
     if (!Sk || !Sk.sysmodules || !aliveRef.current) return;
     try {
       const tkMod = Sk.sysmodules.quick$lookup(new Sk.builtin.str("tkinter"));
+      const cancelledObj = tkMod?.$d?.AFTER_CANCEL_QUEUE;
+      if (cancelledObj && Array.isArray(cancelledObj.v) && cancelledObj.v.length > 0) {
+        const cancelledIds = cancelledObj.v.splice(0, cancelledObj.v.length);
+        for (const value of cancelledIds) {
+          const afterId = String(value?.v !== undefined ? value.v : value);
+          const timerId = afterTimersRef.current.get(afterId);
+          if (timerId !== undefined) {
+            window.clearTimeout(timerId);
+            timersRef.current.delete(timerId);
+            afterTimersRef.current.delete(afterId);
+          }
+        }
+      }
       const afterObj = tkMod?.$d?.AFTER_QUEUE;
       if (!afterObj || !Array.isArray(afterObj.v) || afterObj.v.length === 0) {
         return;
@@ -303,12 +317,16 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
         const msRaw = entry.v[0];
         const pyFunc = entry.v[1];
         const pyArgsTuple = entry.v[2];
+        const afterId = entry.v[3]
+          ? String(entry.v[3]?.v !== undefined ? entry.v[3].v : entry.v[3])
+          : "";
         const delay = Math.max(16, Number(msRaw?.v !== undefined ? msRaw.v : msRaw) || 16);
         const callArgs: any[] =
           pyArgsTuple && Array.isArray(pyArgsTuple.v) ? pyArgsTuple.v : [];
 
         const timerId = window.setTimeout(async () => {
           timersRef.current.delete(timerId);
+          if (afterId) afterTimersRef.current.delete(afterId);
           if (!aliveRef.current) return;
           if (pyFunc && pyFunc !== Sk.builtin.none.none$) {
             try {
@@ -325,6 +343,7 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
           }
         }, delay);
         timersRef.current.add(timerId);
+        if (afterId) afterTimersRef.current.set(afterId, timerId);
       }
     } catch {}
   };
@@ -333,12 +352,14 @@ export const TkPreview: React.FC<TkPreviewProps> = ({
     if (!isAlive) {
       timersRef.current.forEach((id) => window.clearTimeout(id));
       timersRef.current.clear();
+      afterTimersRef.current.clear();
       return;
     }
     syncState();
     return () => {
       timersRef.current.forEach((id) => window.clearTimeout(id));
       timersRef.current.clear();
+      afterTimersRef.current.clear();
     };
   }, [isAlive, syncState]);
 

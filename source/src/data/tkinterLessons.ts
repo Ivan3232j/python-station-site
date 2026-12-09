@@ -1,5 +1,6 @@
 import { PythonLesson } from "./pythonCurriculum";
 import { API_LESSONS } from "./apiLessons";
+import { REACTION_TEST_LESSON } from "./reactionTestLesson";
 
 export const TKINTER_LESSONS: PythonLesson[] = [
   // ==========================================
@@ -1849,4 +1850,5 @@ print("OK_SEQUENCER")
     },
   },
   ...API_LESSONS,
+  REACTION_TEST_LESSON,
 ];

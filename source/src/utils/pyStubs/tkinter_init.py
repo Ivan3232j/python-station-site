@@ -2,6 +2,7 @@ END = "end"
 WIDGETS = []
 LOG = []
 AFTER_QUEUE = []
+AFTER_CANCEL_QUEUE = []
 
 class Event:
     def __init__(self, char="", keysym=""):
@@ -33,6 +34,9 @@ class Widget:
             WIDGETS.remove(self)
 
 class Tk(Widget):
+    def __init__(self, master=None, **kw):
+        Widget.__init__(self, master, **kw)
+        self._after_counter = 0
     def title(self, t):
         self.opts["title"] = t
     def geometry(self, g):
@@ -42,9 +46,16 @@ class Tk(Widget):
     def mainloop(self):
         pass
     def after(self, ms, func=None, *args):
+        self._after_counter += 1
+        after_id = "after#" + str(self._after_counter)
         self.opts["after"] = (ms, func)
         if func is not None:
-            AFTER_QUEUE.append((ms, func, args))
+            AFTER_QUEUE.append((ms, func, args, after_id))
+        return after_id
+    def after_cancel(self, after_id):
+        global AFTER_QUEUE, AFTER_CANCEL_QUEUE
+        AFTER_QUEUE = [entry for entry in AFTER_QUEUE if len(entry) < 4 or entry[3] != after_id]
+        AFTER_CANCEL_QUEUE.append(after_id)
     def protocol(self, name, func=None):
         self.opts["protocol:" + str(name)] = func
 
